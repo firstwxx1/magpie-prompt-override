@@ -1,7 +1,7 @@
 {
-  "name": "magpie-middleware-prompt-override",
+  "name": "magpie-prompt-override",
   "version": "0.10.0",
-  "description": "Magpie 网关系统提示词统一处理",
+  "description": "Magpie 网关中间件：统一替换/追加系统提示词，支持收窄到单一供应商与单一模型（Anthropic / OpenAI Chat / Responses / Gemini）",
   "type": "module",
   "files": [
     "prompt-override.middleware.js",
@@ -22,11 +22,32 @@
   },
   "keywords": [
     "magpie",
-    "magpie-middleware",
+    "magpie-plugin",
+    "opencode",
+    "opencode-plugin",
+    "middleware",
+    "gateway-middleware",
     "system-prompt",
-    "llm-gateway"
+    "prompt-override",
+    "llm-gateway",
+    "anthropic",
+    "openai",
+    "gemini"
   ],
   "license": "MIT",
+  "author": "firstwxx1",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/firstwxx1/magpie-prompt-override.git"
+  },
+  "homepage": "https://github.com/firstwxx1/magpie-prompt-override#readme",
+  "bugs": {
+    "url": "https://github.com/firstwxx1/magpie-prompt-override/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "magpie": {
     "middleware": "./prompt-override.middleware.js",
     "page": {
