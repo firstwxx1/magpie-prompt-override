@@ -1,0 +1,6 @@
+# 页面构建产物是逐字节比对的（test.mjs 会校验 index.html 与源文件一致），
+# 换行符一旦随平台漂移就可能判不一致。统一 LF。
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.zip binary

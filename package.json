@@ -1,0 +1,56 @@
+{
+  "name": "magpie-middleware-prompt-override",
+  "version": "0.10.0",
+  "description": "Magpie 网关系统提示词统一处理",
+  "type": "module",
+  "files": [
+    "prompt-override.middleware.js",
+    "page/",
+    "README.md",
+    "tools/",
+    "middleware.test.mjs",
+    "middleware2.test.mjs",
+    "page.test.mjs",
+    "rules.test.mjs",
+    "boot.test.mjs",
+    "test.mjs"
+  ],
+  "scripts": {
+    "build": "node tools/build-page.mjs",
+    "test": "node --test middleware.test.mjs middleware2.test.mjs page.test.mjs rules.test.mjs boot.test.mjs test.mjs",
+    "check": "npm run build && npm test"
+  },
+  "keywords": [
+    "magpie",
+    "magpie-middleware",
+    "system-prompt",
+    "llm-gateway"
+  ],
+  "license": "MIT",
+  "magpie": {
+    "middleware": "./prompt-override.middleware.js",
+    "page": {
+      "title": "Prompt override",
+      "titles": {
+        "zh": "提示词替换",
+        "zh-TW": "提示詞替換",
+        "ja": "プロンプト置換",
+        "de": "Prompt ersetzen"
+      },
+      "file": "page/index.html",
+      "icon": "page/icon.svg"
+    },
+    "options": {
+      "enabled": false,
+      "target_provider": "",
+      "target_model": "",
+      "system_prompt": "",
+      "mode": "replace",
+      "replace_reminders": true,
+      "preset_id": ""
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

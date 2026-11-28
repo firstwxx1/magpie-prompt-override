@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>提示词替换</title>
+<style>
+/* 配合 Magpie 插件桥接提供的主题色。 */
+:root { color-scheme: light dark; --accent: var(--magpie-accent, #6254dc); --line: var(--magpie-line, #e4e4eb); --card: var(--magpie-card, #fff); --text: var(--magpie-text, #242632); --muted: var(--magpie-muted, #737785); }
+@media (prefers-color-scheme: dark) { :root { --line: var(--magpie-line, #41414c); --card: var(--magpie-card, #25252d); --text: var(--magpie-text, #eeeef3); --muted: var(--magpie-muted, #b8b9c3); } }
+:root[data-theme="dark"] { color-scheme: dark; --line: var(--magpie-line, #41414c); --card: var(--magpie-card, #25252d); --text: var(--magpie-text, #eeeef3); --muted: var(--magpie-muted, #b8b9c3); }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--text); font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif; font-size: 13px; line-height: 1.55; }
+.workspace { max-width: 1000px; padding: 34px 32px 56px; }
+.page-header { display: flex; align-items: center; gap: 14px; margin-bottom: 24px; }
+.title-mark { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 13px; color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, transparent); }
+.title-mark svg { width: 24px; height: 24px; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+h1, h2, p { margin: 0; }
+h1 { font-size: 21px; line-height: 1.3; letter-spacing: -.03em; font-weight: 700; }
+.intro { color: var(--muted); margin-top: 4px; }
+.notice { display: flex; gap: 11px; align-items: flex-start; padding: 13px 16px; margin-bottom: 20px; border: 1px solid color-mix(in srgb, #bc8c3f 30%, var(--line)); background: color-mix(in srgb, #e1ad57 8%, var(--card)); border-radius: 10px; }
+.notice-icon { display: grid; place-items: center; flex: none; width: 18px; height: 18px; border: 1.5px solid #a6762d; border-radius: 50%; color: #a6762d; font-size: 11px; font-weight: 800; line-height: 1; margin-top: 1px; }
+.notice strong { font-size: 12.5px; }
+.notice p { color: var(--muted); margin-top: 2px; font-size: 12px; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 16px; overflow: hidden; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 19px 22px 17px; border-bottom: 1px solid var(--line); }
+h2 { font-size: 15px; line-height: 1.4; font-weight: 700; }
+.section-heading p { margin-top: 3px; color: var(--muted); font-size: 12px; }
+.section-tag { flex: none; border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; color: var(--muted); font-size: 11px; }
+.panel-body { padding: 20px 22px 22px; }
+.field { display: block; margin: 0 0 20px; min-width: 0; }
+.last-field { margin-bottom: 0; }
+.label { display: block; margin-bottom: 7px; font-size: 12.5px; font-weight: 650; }
+.optional { color: var(--muted); font-size: 11px; font-weight: 400; margin-left: 5px; }
+.field textarea, .field input, .field select { display: block; width: 100%; border: 1px solid var(--line); border-radius: 7px; background: var(--magpie-input, var(--magpie-bg, Canvas)); color: var(--text); font: inherit; outline: none; }
+.field textarea, .field input { padding: 10px 12px; }
+.field select { min-height: 38px; padding: 8px 10px; }
+.field textarea { resize: vertical; line-height: 1.6; }
+#rules, #models, #protocols { font-family: var(--magpie-code, ui-monospace, Consolas, monospace); font-size: 12px; }
+.field textarea:focus, .field input:focus, .field select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
+::placeholder { color: var(--muted); opacity: .8; }
+.field-hint { display: block; margin-top: 6px; color: var(--muted); font-size: 11.5px; line-height: 1.5; }
+.scope-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.save-bar { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 17px 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.enable-control { display: flex; align-items: center; gap: 11px; cursor: pointer; }
+.enable-control input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.switch { position: relative; display: inline-block; width: 37px; height: 22px; flex: none; background: #afb2bf; border-radius: 20px; transition: background .15s; }
+.switch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: white; transition: transform .15s; }
+.enable-control input:checked + .switch { background: var(--accent); }
+.enable-control input:checked + .switch::after { transform: translateX(15px); }
+.enable-control input:focus-visible + .switch { outline: 2px solid var(--accent); outline-offset: 3px; }
+.enable-control strong, .enable-control small { display: block; }
+.enable-control strong { font-size: 12.5px; }
+.enable-control small { color: var(--muted); font-size: 11px; margin-top: 1px; }
+.actions { display: flex; align-items: center; gap: 8px; }
+.actions button { min-height: 36px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.actions button:hover { border-color: var(--accent); }
+.actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.actions button:disabled { opacity: .6; cursor: wait; }
+.actions #save { background: var(--accent); border-color: var(--accent); color: #fff; }
+#status { color: var(--muted); font-size: 12px; }
+#status[data-kind="ok"] { color: #218261; }
+#status[data-kind="error"] { color: #c34449; }
+.current { padding: 22px 2px; }
+.current pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); font-size: 11.5px; }
+[hidden] { display: none !important; }
+@media (max-width: 640px) { .workspace { padding: 22px 16px 36px; } .panel-body { padding: 18px 16px; } .section-heading { padding: 16px; } .scope-grid { grid-template-columns: 1fr; } .save-bar { align-items: stretch; flex-direction: column; padding: 16px; } .actions { justify-content: flex-end; flex-wrap: wrap; } #status { flex-basis: 100%; } }
+@media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
+
+/* 脚本没加载成功时由纯 CSS 在 2.5 秒后露出来：页面能自己说明问题，而不是看起来坏了 */
+.boot-hint { visibility: hidden; animation: boot-hint-in 0s 2.5s forwards; margin: 0 0 16px; padding: 11px 14px; border: 1px solid color-mix(in srgb, #bc8c3f 35%, var(--line)); border-radius: 9px; background: color-mix(in srgb, #e1ad57 10%, var(--card)); color: var(--text); font-size: 12.5px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+@keyframes boot-hint-in { to { visibility: visible; } }
+@media (prefers-reduced-motion: reduce) { .boot-hint { animation: none; } }
+
+/* 模式选择与筛选的补充样式 */
+.inline-control { display: flex; align-items: flex-start; gap: 9px; font-size: 12.5px; }
+.inline-control input { margin: 2px 0 0; width: 15px; height: 15px; flex: none; accent-color: var(--accent); }
+.inline-control span { line-height: 1.5; }
+.filter-input { margin-bottom: 8px !important; }
+#preset-filter { color: var(--muted); }
+#count { font-variant-numeric: tabular-nums; }
+#count[data-warn="1"] { color: #b4741f; border-color: #d9a75a; }
+</style>
+<script src="boot.js" defer></script>
+<script src="_magpie/bridge.js" defer></script>
+<script src="page.js" defer></script>
+</head>
+<body>
+<div id="boot-hint" class="boot-hint" role="alert"><span>页面脚本没有加载成功。刷新一次（Ctrl+R）通常即可恢复。</span></div>
+<main class="workspace">
+  <header class="page-header">
+    <div class="title-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M6.5 5.5h8l3 3v10h-11v-13Z"/><path d="M14.5 5.5v3h3M9 12h6M9 15h4"/></svg></div>
+    <div><h1>提示词替换</h1><p class="intro">设置网关如何处理发往模型的系统提示词。</p></div>
+  </header>
+
+  <div class="notice" role="note"><span class="notice-icon" aria-hidden="true">!</span><div><strong>整体替换会影响 Agent 的行为</strong><p>原系统提示词中可能包含工具调用和工作方式的说明，请确认新提示词满足使用需要。建议先用「追加」模式确认链路通了，再切到「整体替换」。</p></div></div>
+
+  <form id="form" autocomplete="off">
+    <section class="panel" aria-labelledby="mode-title">
+      <div class="section-heading"><div><h2 id="mode-title">处理方式</h2><p>决定原提示词怎么处理、你的提示词放在哪。</p></div></div>
+      <div class="panel-body">
+        <label class="field">
+          <span class="label">模式</span>
+          <select id="mode">
+            <option value="replace">整体替换</option>
+            <option value="append">追加（保留原提示词）</option>
+            <option value="prepend">前置（你的放前面）</option>
+            <option value="strip">清空（删掉原提示词）</option>
+          </select>
+          <small class="field-hint" id="mode-hint">整体替换：原系统提示词整段换成你的，只保留这一段。</small>
+        </label>
+        <label class="field last-field">
+          <span class="label">清理客户端自带的人格规则</span>
+          <div class="inline-control">
+            <input id="replace-reminders" type="checkbox" checked>
+            <span>同时移除 user 消息里的身份／语气规则块</span>
+          </div>
+          <small class="field-hint">WorkBuddy 这类客户端会把身份和语气写进第一条 user 消息而不是 system 字段。不开这一项，两套规则会并存，看起来就是「替换没生效」。用户资料、工作目录、文件引用等不会被删。</small>
+        </label>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="scope-title">
+      <div class="section-heading"><div><h2 id="scope-title">作用范围</h2><p>只对一组供应商与模型生效。两项都留空就是全部，不建议。</p></div></div>
+      <div class="panel-body">
+        <label class="field">
+          <span class="label">供应商</span>
+          <input id="target-provider" type="text" placeholder="留空 = 所有供应商" autocomplete="off" spellcheck="false">
+          <small class="field-hint">按 magpie 里配置的供应商名称填写，不区分大小写。填了但请求里取不到这个字段时，这一次不替换。</small>
+        </label>
+        <label class="field last-field">
+          <span class="label">模型</span>
+          <input id="target-model" type="text" placeholder="留空 = 所有模型" autocomplete="off" spellcheck="false">
+          <small class="field-hint">精确匹配模型名，例如 <code>glm-5.2</code>；结尾加 <code>*</code> 当前缀匹配，例如 <code>glm-5*</code>。</small>
+        </label>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="content-title">
+      <div class="section-heading"><div><h2 id="content-title">替换内容</h2><p>填写要统一使用的系统提示词。</p></div><span class="section-tag" id="count" data-warn=""></span></div>
+      <div class="panel-body">
+        <div class="field">
+          <label class="label" for="preset">选择人格</label>
+          <input id="preset-filter-input" class="filter-input" type="search" placeholder="筛选人格（按名称）" autocomplete="off" spellcheck="false" aria-label="筛选人格">
+          <select id="preset"><option value="">自定义提示词</option></select>
+          <small class="field-hint" id="preset-hint">选择后会填入下方，可继续编辑；点击「保存设置」后生效。</small>
+          <small class="field-hint" id="preset-filter"></small>
+        </div>
+        <label class="field last-field">
+          <span class="label">提示词</span>
+          <textarea id="prompt" rows="8" spellcheck="false" placeholder="在这里输入要使用的提示词…"></textarea>
+          <small class="field-hint">开启后将原系统提示词按上面选定的模式处理；启用前请先填写（清空模式除外）。</small>
+        </label>
+      </div>
+    </section>
+
+    <div class="save-bar">
+      <label class="enable-control"><input id="enabled" type="checkbox"><span class="switch" aria-hidden="true"></span><span><strong>启用提示词处理</strong><small>开启后对支持的网关请求生效</small></span></label>
+      <div class="actions"><span id="status" role="status" aria-live="polite"></span><button type="button" id="reload">重新读取</button><button type="button" id="save">保存设置</button></div>
+    </div>
+  </form>
+  <section id="current" class="current" hidden><h2>当前已保存的设置</h2><pre id="current-body"></pre></section>
+</main>
+</body>
+</html>

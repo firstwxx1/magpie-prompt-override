@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>提示词替换</title>
+<style>
+/*INLINE_CSS*/
+</style>
+<script src="boot.js" defer></script>
+<script src="_magpie/bridge.js" defer></script>
+<script src="page.js" defer></script>
+</head>
+<body>
+<div id="boot-hint" class="boot-hint" role="alert"><span>页面脚本没有加载成功。刷新一次（Ctrl+R）通常即可恢复。</span></div>
+<main class="workspace">
+  <header class="page-header">
+    <div class="title-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M6.5 5.5h8l3 3v10h-11v-13Z"/><path d="M14.5 5.5v3h3M9 12h6M9 15h4"/></svg></div>
+    <div><h1>提示词替换</h1><p class="intro">设置网关如何处理发往模型的系统提示词。</p></div>
+  </header>
+
+  <div class="notice" role="note"><span class="notice-icon" aria-hidden="true">!</span><div><strong>整体替换会影响 Agent 的行为</strong><p>原系统提示词中可能包含工具调用和工作方式的说明，请确认新提示词满足使用需要。建议先用「追加」模式确认链路通了，再切到「整体替换」。</p></div></div>
+
+  <form id="form" autocomplete="off">
+    <section class="panel" aria-labelledby="mode-title">
+      <div class="section-heading"><div><h2 id="mode-title">处理方式</h2><p>决定原提示词怎么处理、你的提示词放在哪。</p></div></div>
+      <div class="panel-body">
+        <label class="field">
+          <span class="label">模式</span>
+          <select id="mode">
+            <option value="replace">整体替换</option>
+            <option value="append">追加（保留原提示词）</option>
+            <option value="prepend">前置（你的放前面）</option>
+            <option value="strip">清空（删掉原提示词）</option>
+          </select>
+          <small class="field-hint" id="mode-hint">整体替换：原系统提示词整段换成你的，只保留这一段。</small>
+        </label>
+        <label class="field last-field">
+          <span class="label">清理客户端自带的人格规则</span>
+          <div class="inline-control">
+            <input id="replace-reminders" type="checkbox" checked>
+            <span>同时移除 user 消息里的身份／语气规则块</span>
+          </div>
+          <small class="field-hint">WorkBuddy 这类客户端会把身份和语气写进第一条 user 消息而不是 system 字段。不开这一项，两套规则会并存，看起来就是「替换没生效」。用户资料、工作目录、文件引用等不会被删。</small>
+        </label>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="scope-title">
+      <div class="section-heading"><div><h2 id="scope-title">作用范围</h2><p>只对一组供应商与模型生效。两项都留空就是全部，不建议。</p></div></div>
+      <div class="panel-body">
+        <label class="field">
+          <span class="label">供应商</span>
+          <input id="target-provider" type="text" placeholder="留空 = 所有供应商" autocomplete="off" spellcheck="false">
+          <small class="field-hint">按 magpie 里配置的供应商名称填写，不区分大小写。填了但请求里取不到这个字段时，这一次不替换。</small>
+        </label>
+        <label class="field last-field">
+          <span class="label">模型</span>
+          <input id="target-model" type="text" placeholder="留空 = 所有模型" autocomplete="off" spellcheck="false">
+          <small class="field-hint">精确匹配模型名，例如 <code>glm-5.2</code>；结尾加 <code>*</code> 当前缀匹配，例如 <code>glm-5*</code>。</small>
+        </label>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="content-title">
+      <div class="section-heading"><div><h2 id="content-title">替换内容</h2><p>填写要统一使用的系统提示词。</p></div><span class="section-tag" id="count" data-warn=""></span></div>
+      <div class="panel-body">
+        <div class="field">
+          <label class="label" for="preset">选择人格</label>
+          <input id="preset-filter-input" class="filter-input" type="search" placeholder="筛选人格（按名称）" autocomplete="off" spellcheck="false" aria-label="筛选人格">
+          <select id="preset"><option value="">自定义提示词</option></select>
+          <small class="field-hint" id="preset-hint">选择后会填入下方，可继续编辑；点击「保存设置」后生效。</small>
+          <small class="field-hint" id="preset-filter"></small>
+        </div>
+        <label class="field last-field">
+          <span class="label">提示词</span>
+          <textarea id="prompt" rows="8" spellcheck="false" placeholder="在这里输入要使用的提示词…"></textarea>
+          <small class="field-hint">开启后将原系统提示词按上面选定的模式处理；启用前请先填写（清空模式除外）。</small>
+        </label>
+      </div>
+    </section>
+
+    <div class="save-bar">
+      <label class="enable-control"><input id="enabled" type="checkbox"><span class="switch" aria-hidden="true"></span><span><strong>启用提示词处理</strong><small>开启后对支持的网关请求生效</small></span></label>
+      <div class="actions"><span id="status" role="status" aria-live="polite"></span><button type="button" id="reload">重新读取</button><button type="button" id="save">保存设置</button></div>
+    </div>
+  </form>
+  <section id="current" class="current" hidden><h2>当前已保存的设置</h2><pre id="current-body"></pre></section>
+</main>
+</body>
+</html>
