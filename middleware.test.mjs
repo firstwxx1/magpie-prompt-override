@@ -511,3 +511,78 @@ test("两个范围字段不是字符串时不崩，按不限处理", () => {
     assert.ok(r, `target_model=${JSON.stringify(v)} 应当按不限处理`);
   }
 });
+
+// ---------------------------------------------------------------------------
+// <provider>/<model> 形式的模型 id
+//
+// magpie 网关上的模型 id 带供应商前缀，客户端发来的 body.model 就是这个完整串：
+//   codex/gpt-6.2-sol、workbuddy/deepseek-v4.1-flash
+// 用户按短名填是很自然的，这两种写法都必须命中。
+// ---------------------------------------------------------------------------
+
+const prefixed = (model) => ({ model, messages: [{ role: "system", content: "原" }] });
+
+test("填短名能命中带 provider 前缀的模型 id", () => {
+  const b = prefixed("codex/gpt-6.2-sol");
+  const r = onRequest(b, scoped({ target_model: "gpt-6.2-sol" }));
+  assert.ok(r, "用户填短名应当命中 codex/gpt-6.2-sol");
+  assert.equal(r.messages[0].content, P);
+});
+
+test("填完整 id 也能命中", () => {
+  const b = prefixed("codex/gpt-6.2-sol");
+  const r = onRequest(b, scoped({ target_model: "codex/gpt-6.2-sol" }));
+  assert.ok(r);
+  assert.equal(r.messages[0].content, P);
+});
+
+test("短名不会串到别的供应商的同名模型之外——精确到模型段", () => {
+  const b = prefixed("codex/gpt-6.2-sol");
+  const r = onRequest(b, scoped({ target_model: "gpt-6.2-astra" }));
+  assert.equal(r, undefined, "同名系列的不同模型不能被误命中");
+});
+
+test("短名前缀匹配 * 在带前缀的 id 上也生效", () => {
+  const hit = onRequest(prefixed("workbuddy/kimi-k3.1-pro"), scoped({ target_model: "kimi-k3*" }));
+  assert.ok(hit, "kimi-k3* 应当命中 workbuddy/kimi-k3.1-pro");
+  const miss = onRequest(prefixed("workbuddy/kimi-k3.1-pro"), scoped({ target_model: "kimi-k4*" }));
+  assert.equal(miss, undefined);
+});
+
+test("provider 没有 ctx 时，从模型 id 的前缀推出来", () => {
+  const b = prefixed("codearts/gpt-6.1-sol");
+  const r = onRequest(b, scoped({ target_provider: "codearts" }));
+  assert.ok(r, "模型 id 的斜杠前那段就是 provider，不该再 fail-closed");
+  assert.equal(r.messages[0].content, P);
+});
+
+test("从前缀推出来的 provider 对不上时必须跳过", () => {
+  const b = prefixed("codearts/gpt-6.1-sol");
+  const r = onRequest(b, scoped({ target_provider: "kiro" }));
+  assert.equal(r, undefined);
+});
+
+test("ctx 里的 provider 与模型前缀不一致时，以 ctx 为准", () => {
+  // 路由组可能把 A 家的模型挂在 B 组下，ctx 才是权威
+  const b = prefixed("auto/deepseek-v4.1-flash");
+  const hit = onRequest(b, scoped({ target_provider: "auto" }, { provider: "auto" }));
+  assert.ok(hit);
+  const miss = onRequest(prefixed("auto/deepseek-v4.1-flash"), scoped({ target_provider: "workbuddy" }, { provider: "auto" }));
+  assert.equal(miss, undefined);
+});
+
+test("没有斜杠的模型 id 行为不变（向后兼容）", () => {
+  const r = onRequest(prefixed("glm-5.2"), scoped({ target_model: "glm-5.2" }));
+  assert.ok(r);
+  assert.equal(r.messages[0].content, P);
+  const miss = onRequest(prefixed("glm-5.2"), scoped({ target_model: "glm-5.3" }));
+  assert.equal(miss, undefined);
+});
+
+test("多级斜杠时取最后一段之前的部分作 provider，模型段取斜杠后全部", () => {
+  // 例如 loomy/deepseek-v4-flash-1017
+  const hit = onRequest(prefixed("loomy/deepseek-v4-flash-1017"), scoped({ target_model: "deepseek-v4-flash-1017" }));
+  assert.ok(hit);
+  const prov = onRequest(prefixed("loomy/deepseek-v4-flash-1017"), scoped({ target_provider: "loomy" }));
+  assert.ok(prov);
+});

@@ -98,15 +98,36 @@ function modelOf(body, ctx) {
   return pickName(ctx, MODEL_KEYS) || pickName(ctx && ctx.request, MODEL_KEYS)
 }
 
-// 退掉的写法是「配置了自己拿不到的信息」——那就不换，别赌。
-// 赌错的代价是把别的供应商的提示词一起换掉，比不生效难查得多。
-function matchesTarget(want, got) {
+// 网关上的模型 id 是 <provider>/<model> 形式，例如
+//   workbuddy/deepseek-v4.1-flash
+//   codex/gpt-6.2-sol
+// 客户端发来的 body.model 就是这个完整串。所以「填什么算对上」必须把
+// 斜杠前后两段都算进去：填 gpt-6.2-sol 和填 codex/gpt-6.2-sol 应当命中同一条。
+// 早先只做全串精确匹配，用户填短名永远不生效，而且不报错——最难查的那种。
+function splitModelId(id) {
+  var s = String(id || "").trim().toLowerCase()
+  var i = s.indexOf("/")
+  if (i < 0) return { provider: "", model: s, full: s }
+  return { provider: s.slice(0, i), model: s.slice(i + 1), full: s }
+}
+
+// candidates 是同一目标的多种写法，任一命中即可。
+// 结尾带 * 当前缀匹配，方便 "glm-5*" 覆盖同系列别名。
+function matchesTarget(want, candidates) {
   var w = String(want).trim().toLowerCase()
   if (!w) return true // 没配 = 不限
-  if (!got) return false // 配了但拿不到 → 不认
-  // 结尾带 * 当前缀匹配，方便 "glm-5*" 覆盖同系列别名
-  if (w.charAt(w.length - 1) === "*") return got.indexOf(w.slice(0, -1)) === 0
-  return got === w
+  var list = []
+  for (var i = 0; i < candidates.length; i++) {
+    var c = candidates[i]
+    if (typeof c === "string" && c.trim()) list.push(c.trim().toLowerCase())
+  }
+  if (!list.length) return false // 配了但拿不到 → 不认
+  var prefix = w.charAt(w.length - 1) === "*"
+  var head = prefix ? w.slice(0, -1) : w
+  for (var j = 0; j < list.length; j++) {
+    if (prefix ? list[j].indexOf(head) === 0 : list[j] === w) return true
+  }
+  return false
 }
 
 // 两个条件是 AND：都填了就都要对上。
@@ -115,8 +136,13 @@ function matchesTarget(want, got) {
 function inScope(body, ctx, o) {
   var wantModel = typeof o.target_model === "string" ? o.target_model : ""
   var wantProvider = typeof o.target_provider === "string" ? o.target_provider : ""
-  if (!matchesTarget(wantModel, modelOf(body, ctx))) return false
-  if (!matchesTarget(wantProvider, providerOf(ctx))) return false
+  var id = splitModelId(modelOf(body, ctx))
+  // 模型：全串或斜杠后那段都算对上
+  if (!matchesTarget(wantModel, [id.full, id.model])) return false
+  // 供应商：ctx 里取得到就用 ctx 的，取不到就用模型 id 的前缀。
+  // 有前缀可推时不再 fail-closed——那才是这里真正的信息源。
+  var provider = providerOf(ctx) || id.provider
+  if (!matchesTarget(wantProvider, [provider])) return false
   return true
 }
 

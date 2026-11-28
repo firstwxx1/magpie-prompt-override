@@ -1,6 +1,6 @@
 {
   "name": "magpie-prompt-override",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "Magpie 网关中间件：统一替换/追加系统提示词，支持收窄到单一供应商与单一模型（Anthropic / OpenAI Chat / Responses / Gemini）",
   "type": "module",
   "files": [
